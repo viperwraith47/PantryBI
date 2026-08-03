@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PantryBI— Recipes from What You Have</title>
+<meta name="description" content="Tick the ingredients in your kitchen and get real recipes you can cook right now, powered by TheMealDB's public API.">
+<style>
+  /* ============ base ============ */
+  :root{
+    --bg:#14100c; --panel:#1e1712; --panel2:#281e15; --border:#3b2d1f; --border2:#4c3a28;
+    --text:#f6efe4; --muted:#b7a68e; --faint:#8a7a63;
+    --accent:#f59e0b; --accent2:#f97316; --grad:linear-gradient(135deg,#f59e0b,#f97316);
+    --green:#34d399; --red:#fb7185; --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:
+      radial-gradient(1200px 500px at 85% -10%, rgba(245,158,11,.14), transparent 60%),
+      radial-gradient(900px 420px at -10% 0%, rgba(249,115,22,.10), transparent 55%),
+      var(--bg);
+    color:var(--text); min-height:100vh; line-height:1.5;
+  }
+  .wrap{max-width:1120px;margin:0 auto;padding:0 20px}
+  button{font:inherit;cursor:pointer}
+  a{color:var(--accent)}
+
+  /* ============ header / hero ============ */
+  header{padding:56px 0 8px;text-align:center}
+  .logo-badge{
+    width:76px;height:76px;margin:0 auto 18px;border-radius:22px;background:var(--grad);
+    display:flex;align-items:center;justify-content:center;font-size:38px;
+    box-shadow:0 10px 34px rgba(245,158,11,.35), inset 0 1px 0 rgba(255,255,255,.35);
+  }
+  h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.02em}
+  h1 .plate{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tagline{color:var(--muted);max-width:560px;margin:12px auto 0;font-size:clamp(15px,2vw,17px)}
+
+  .steps{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:30px auto 0;max-width:820px}
+  .step{
+    flex:1 1 200px;background:var(--panel);border:1px solid var(--border);border-radius:14px;
+    padding:12px 16px;display:flex;align-items:center;gap:10px;font-size:14px;color:var(--muted);text-align:left;
+  }
+  .step b{color:var(--text);display:block;font-size:13.5px}
+  .step span.emo{font-size:22px;flex:none}
+
+  /* ============ toolbar ============ */
+  .toolbar{
+    position:sticky;top:0;z-index:40;margin-top:34px;padding:14px 0 10px;
+    background:linear-gradient(to bottom, rgba(20,16,12,.96) 70%, rgba(20,16,12,0));
+  }
+  .toolbar-inner{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+    background:var(--panel);border:1px solid var(--border2);border-radius:16px;padding:10px;
+    backdrop-filter:blur(8px);box-shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .searchbox{position:relative;flex:1 1 260px;min-width:200px}
+  .searchbox input{
+    width:100%;background:var(--bg);border:1px solid var(--border2);color:var(--text);
+    border-radius:11px;padding:10px 12px 10px 36px;font-size:14.5px;outline:none;transition:border-color .15s;
+  }
+  .searchbox input:focus{border-color:var(--accent)}
+  .searchbox .mag{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.6;pointer-events:none}
+  .searchbox input::placeholder{color:var(--faint)}
+  .addbox{position:relative;flex:1 1 220px;min-width:180px}
+  .addbox input{
+    width:100%;background:var(--bg);border:1px dashed var(--border2);color:var(--text);
+    border-radius:11px;padding:10px 12px;font-size:14.5px;outline:none;
+  }
+  .addbox input:focus{border-color:var(--accent);border-style:solid}
+  .addbox input::placeholder{color:var(--faint)}
+  .suggest{
+    position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:60;background:var(--panel2);
+    border:1px solid var(--border2);border-radius:12px;overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.5);
+  }
+  .suggest button{display:block;width:100%;text-align:left;background:none;border:none;color:var(--text);padding:9px 12px;font-size:14px}
+  .suggest button:hover{background:rgba(245,158,11,.12)}
+  .suggest .no{color:var(--faint);padding:9px 12px;font-size:13.5px}
+
+  .btn{
+    display:inline-flex;align-items:center;gap:8px;border:none;border-radius:12px;
+    padding:11px 20px;font-size:15px;font-weight:600;transition:transform .12s, box-shadow .12s, background .15s;
+  }
+  .btn:active{transform:scale(.97)}
+  .btn-primary{background:var(--grad);color:#241404;box-shadow:0 6px 20px rgba(245,158,11,.35)}
+  .btn-primary:hover{box-shadow:0 8px 26px rgba(245,158,11,.5)}
+  .btn-primary:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+  .btn-ghost{background:var(--panel2);border:1px solid var(--border2);color:var(--text)}
+  .btn-ghost:hover{border-color:var(--accent)}
+  .btn-clear{background:none;border:none;color:var(--faint);font-size:13.5px;padding:6px 10px}
+  .btn-clear:hover{color:var(--red)}
+
+  /* ============ PantryBI chips ============ */
+  .pantry{padding:26px 0 10px}
+  .pantry h2{font-size:20px;display:flex;align-items:center;gap:10px}
+  .pantry h2 .count{font-size:13px;color:var(--faint);font-weight:500}
+  .group{margin-top:22px}
+  .group h3{
+    font-size:13px;text-transform:uppercase;letter-spacing:.12em;color:var(--faint);
+    display:flex;align-items:center;gap:8px;margin-bottom:10px;
+  }
+  .group h3::after{content:"";flex:1;height:1px;background:var(--border)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{
+    position:relative;display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;
+    border:1px solid var(--border2);background:var(--panel2);cursor:pointer;font-size:14px;
+    color:var(--text);transition:all .14s;user-select:none;
+  }
+  .chip:hover{border-color:var(--accent);transform:translateY(-1px)}
+  .chip input{position:absolute;opacity:0;width:0;height:0;pointer-events:none}
+  .chip .emo{font-size:16px;line-height:1}
+  .chip .tick{opacity:0;font-size:12px;transition:opacity .1s}
+  .chip.checked, .chip:has(input:checked){
+    background:var(--grad);border-color:transparent;color:#241404;font-weight:600;
+    box-shadow:0 4px 16px rgba(245,158,11,.35);
+  }
+  .chip.checked .tick, .chip:has(input:checked) .tick{opacity:1}
+  .chip.checked .emo, .chip:has(input:checked) .emo{filter:none}
+  .no-match{color:var(--faint);font-size:14px;padding:8px 0}
+
+  /* selected summary */
+  .summary{
+    margin-top:20px;display:none;align-items:flex-start;gap:10px;flex-wrap:wrap;
+    background:linear-gradient(135deg, rgba(245,158,11,.12), rgba(249,115,22,.08));
+    border:1px solid rgba(245,158,11,.35);border-radius:14px;padding:12px 14px;
+  }
+  .summary.show{display:flex}
+  .summary .pot{font-weight:600;font-size:14px;padding-top:4px;white-space:nowrap}
+  .summary .pot em{font-style:normal;color:var(--accent)}
+  .summary .chips{flex:1}
+  .summary .chip{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.4);padding:4px 10px;font-size:13px;cursor:default}
+  .summary .chip:hover{transform:none;border-color:rgba(245,158,11,.4)}
+  .summary .chip button{background:none;border:none;color:inherit;font-size:12px;opacity:.7;padding:0 0 0 2px}
+  .summary .chip button:hover{opacity:1}
+
+  /* ============ results ============ */
+  .results{padding:30px 0 60px}
+  .results-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+  .results-head h2{font-size:20px;display:flex;align-items:center;gap:9px}
+  .results-head .sub{color:var(--muted);font-size:14px}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--border2);border-radius:11px;padding:4px;gap:4px}
+  .seg button{border:none;background:none;color:var(--muted);border-radius:8px;padding:7px 13px;font-size:13.5px;font-weight:600}
+  .seg button.active{background:var(--grad);color:#241404}
+  .seg button:not(.active):hover{color:var(--text)}
+  .seg button small{opacity:.75;font-weight:500}
+  .diet-seg button{font-size:13px;padding:7px 11px}
+  .diet-seg button.active{background:rgba(52,211,153,.22);color:#a7f3d0;box-shadow:inset 0 0 0 1px rgba(52,211,153,.45)}
+  .diet-seg button[data-diet="vegan"].active{background:rgba(52,211,153,.16);color:#a7f3d0;box-shadow:inset 0 0 0 1px rgba(52,211,153,.4)}
+  .diet-seg button[data-diet="veg"].active{background:rgba(251,191,36,.16);color:#fde68a;box-shadow:inset 0 0 0 1px rgba(251,191,36,.4)}
+
+  /* diet-dimmed ingredient chips */
+  .chip.dim{opacity:.35;filter:grayscale(.5)}
+  .chip.dim:hover{opacity:.55;border-color:var(--border2)}
+  .chip.dim.checked{opacity:.35}
+
+  /* diet hint in the summary bar */
+  .diet-hint{
+    flex:1 1 100%;display:none;align-items:center;gap:10px;flex-wrap:wrap;
+    background:rgba(251,191,36,.08);border:1px solid rgba(251,191,36,.3);color:#fde68a;
+    border-radius:10px;padding:9px 12px;font-size:13px;margin-top:8px;
+  }
+  .diet-hint.show{display:flex}
+  .diet-hint .btn{padding:6px 12px;font-size:12.5px}
+  .diet-hint b{color:#fde68a}
+  .banner{
+    display:flex;gap:10px;align-items:flex-start;background:rgba(52,211,153,.08);
+    border:1px solid rgba(52,211,153,.3);color:#a7f3d0;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:16px;
+  }
+  .banner.warn{background:rgba(251,113,133,.07);border-color:rgba(251,113,133,.3);color:#fecdd3}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(262px,1fr));gap:18px}
+  .card{
+    background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;
+    display:flex;flex-direction:column;transition:transform .15s, border-color .15s, box-shadow .15s;
+  }
+  .card:hover{transform:translateY(-3px);border-color:var(--border2);box-shadow:0 14px 34px rgba(0,0,0,.4)}
+  .card-img{position:relative;aspect-ratio:4/3;background:linear-gradient(135deg,#332417,#241a10);overflow:hidden}
+  .card-img img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .3s}
+  .card:hover .card-img img{transform:scale(1.05)}
+  .card-img .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:46px}
+  .badge{
+    position:absolute;top:10px;left:10px;background:rgba(15,11,8,.78);color:var(--text);
+    font-size:11.5px;font-weight:600;padding:4px 9px;border-radius:999px;backdrop-filter:blur(4px);
+  }
+  .score{
+    position:absolute;bottom:10px;right:10px;background:var(--grad);color:#241404;font-weight:700;
+    font-size:12.5px;padding:4px 10px;border-radius:999px;box-shadow:0 4px 12px rgba(0,0,0,.4);
+  }
+  .card-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:9px;flex:1}
+  .card h3{font-size:16.5px;line-height:1.3;letter-spacing:-.01em}
+  .match-line{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:8px}
+  .progress{height:5px;background:var(--border);border-radius:99px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--grad);border-radius:99px;transition:width .4s}
+  .mchips{display:flex;flex-wrap:wrap;gap:5px}
+  .mchip{font-size:11.5px;background:rgba(52,211,153,.12);color:#a7f3d0;border:1px solid rgba(52,211,153,.3);border-radius:999px;padding:3px 8px}
+  .card-actions{margin-top:auto;display:flex;gap:8px;padding-top:6px}
+  .card-actions .btn{padding:9px 14px;font-size:13.5px;flex:1;justify-content:center}
+  .icon-btn{
+    flex:none;width:40px;height:40px;border-radius:11px;background:var(--panel2);border:1px solid var(--border2);
+    display:inline-flex;align-items:center;justify-content:center;font-size:16px;color:var(--text);text-decoration:none;transition:border-color .15s;
+  }
+  .icon-btn:hover{border-color:var(--accent)}
+  .more-row{display:flex;justify-content:center;margin-top:24px}
+
+  /* skeletons */
+  .skel{aspect-ratio:4/3;background:linear-gradient(100deg,var(--panel) 40%,var(--panel2) 50%,var(--panel) 60%);background-size:200% 100%;animation:shimmer 1.3s infinite;border-radius:var(--radius)}
+  @keyframes shimmer{to{background-position:-200% 0}}
+
+  /* empty / error */
+  .state{text-align:center;padding:54px 20px;color:var(--muted)}
+  .state .big{font-size:52px;margin-bottom:12px}
+  .state h3{color:var(--text);font-size:19px;margin-bottom:6px}
+  .state p{font-size:14.5px;max-width:430px;margin:0 auto}
+  .state .btn{margin-top:18px}
+
+  /* ============ modal ============ */
+  .overlay{
+    position:fixed;inset:0;background:rgba(10,7,5,.72);backdrop-filter:blur(5px);z-index:100;
+    display:none;align-items:flex-start;justify-content:center;padding:26px 14px;overflow-y:auto;
+  }
+  .overlay.open{display:flex}
+  .modal{
+    background:var(--panel);border:1px solid var(--border2);border-radius:20px;max-width:760px;width:100%;
+    overflow:hidden;animation:pop .22s ease;margin:auto 0;
+  }
+  @keyframes pop{from{transform:translateY(16px) scale(.98);opacity:0}to{transform:none;opacity:1}}
+  .modal-img{position:relative;aspect-ratio:16/7;background:linear-gradient(135deg,#332417,#241a10)}
+  .modal-img img{width:100%;height:100%;object-fit:cover}
+  .modal-img .fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px}
+  .modal-close{
+    position:absolute;top:12px;right:12px;width:38px;height:38px;border-radius:12px;border:none;
+    background:rgba(15,11,8,.72);color:var(--text);font-size:18px;backdrop-filter:blur(4px);
+  }
+  .modal-close:hover{background:rgba(15,11,8,.95)}
+  .modal-body{padding:20px 24px 26px}
+  .modal-body h2{font-size:clamp(20px,3vw,26px);letter-spacing:-.02em;padding-right:40px}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 16px}
+  .tags span{font-size:11.5px;background:var(--panel2);border:1px solid var(--border2);border-radius:999px;padding:3px 9px;color:var(--muted);font-weight:600}
+  .modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+  @media(max-width:620px){.modal-grid{grid-template-columns:1fr}}
+  .modal-grid h4{font-size:12.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--faint);margin-bottom:10px;display:flex;align-items:center;gap:7px}
+  .ing-list{list-style:none;display:flex;flex-direction:column;gap:7px}
+  .ing-list li{font-size:14px;display:flex;align-items:center;gap:8px;color:var(--muted)}
+  .ing-list li.have{color:var(--text)}
+  .ing-list li .dot{flex:none;width:17px;height:17px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:10px;background:var(--border)}
+  .ing-list li.have .dot{background:rgba(52,211,153,.2);color:var(--green);border:1px solid rgba(52,211,153,.4)}
+  .ing-list .qty{color:var(--faint);font-size:12.5px;margin-left:auto;text-align:right;padding-left:8px;white-space:nowrap}
+  .modal-grid p{font-size:14.5px;color:var(--muted);white-space:pre-line}
+  .modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+  .modal-actions .btn{flex:1;justify-content:center;min-width:150px}
+  .modal-loading{padding:60px;text-align:center;color:var(--muted)}
+
+  /* toast */
+  #toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+  .toast{
+    background:var(--panel2);border:1px solid var(--border2);border-radius:12px;padding:11px 18px;font-size:14px;
+    box-shadow:0 12px 30px rgba(0,0,0,.5);animation:pop .2s ease;max-width:92vw;text-align:center;
+  }
+  .toast.err{border-color:rgba(251,113,133,.5);color:#fecdd3}
+
+  /* error / empty states */
+  .btnrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+  .diag{
+    margin:16px auto 0;max-width:560px;text-align:left;background:var(--bg);
+    border:1px solid var(--border2);border-radius:10px;padding:12px 14px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:var(--muted);white-space:pre-wrap;
+  }
+
+  /* connectivity notice under the toolbar */
+  .net-notice{
+    display:none;margin-top:10px;align-items:center;gap:10px;flex-wrap:wrap;
+    background:rgba(251,113,133,.08);border:1px solid rgba(251,113,133,.35);color:#fecdd3;
+    border-radius:12px;padding:10px 14px;font-size:13.5px;
+  }
+  .net-notice.show{display:flex}
+  .net-notice .btn-clear{margin-left:auto;color:#fecdd3}
+
+  footer{padding:26px 0 40px;color:var(--faint);font-size:13px;text-align:center;border-top:1px solid var(--border)}
+  footer a{color:var(--muted)}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="logo-badge">🍳</div>
+    <h1>PantryBI</h1>
+    <p class="tagline">Tick the ingredients hiding in your kitchen — we'll dig through a database of real recipes and serve up meals you can cook <em>right now</em>, no shopping trip required.</p>
+    <div class="steps">
+      <div class="step"><span class="emo">🧺</span><span><b>1 · Add what you have</b>Check off ingredients you already own</span></div>
+      <div class="step"><span class="emo">🔍</span><span><b>2 · We query the API</b>Live search across TheMealDB recipes</span></div>
+      <div class="step"><span class="emo">🍽️</span><span><b>3 · Cook tonight</b>Best matches ranked by what you have</span></div>
+    </div>
+  </div>
+</header>
+
+<!-- sticky toolbar -->
+<div class="toolbar">
+  <div class="wrap">
+    <div class="toolbar-inner">
+      <div class="searchbox">
+        <span class="mag">🔍</span>
+        <input id="search" type="text" placeholder="Filter ingredients…" autocomplete="off">
+      </div>
+      <div class="addbox">
+        <input id="addInput" type="text" placeholder="Add a custom ingredient…" autocomplete="off" aria-label="Add custom ingredient">
+        <div class="suggest hidden" id="suggest"></div>
+      </div>
+      <div class="seg diet-seg" id="dietSeg" role="group" aria-label="Diet filter">
+        <button type="button" data-diet="any" class="active" title="No dietary filter">🍽️ Any</button>
+        <button type="button" data-diet="veg" title="Vegetarian — no meat, poultry, fish, seafood or eggs">🥦 Vegetarian</button>
+        <button type="button" data-diet="vegan" title="Vegan — no animal products at all">🌱 Vegan</button>
+      </div>
+      <button class="btn btn-primary" id="findBtn">🍽️ Find recipes</button>
+      <button class="btn btn-ghost" id="surpriseBtn" title="Pick random recipes">🎲 Surprise me</button>
+      <button class="btn-clear" id="clearBtn">Clear all</button>
+    </div>
+    <!-- selected summary -->
+    <div class="summary" id="summary">
+      <div class="pot">In the pot <em id="selCount">0</em></div>
+      <div class="chips" id="selChips"></div>
+      <div class="diet-hint" id="dietHint"></div>
+    </div>
+    <div class="net-notice" id="netNotice"></div>
+  </div>
+</div>
+
+<!-- PantryBI -->
+<main class="wrap">
+  <section class="pantry" id="pantry" aria-label="PantryBI ingredients">
+    <h2>🧺 Your PantryBI <span class="count" id="pantryCount"></span></h2>
+    <div id="groups"></div>
+  </section>
+
+  <!-- results -->
+  <section class="results hidden" id="results" aria-live="polite">
+    <div class="results-head">
+      <h2 id="resultsTitle">🍽️ Recipes</h2>
+      <span class="sub" id="resultsSub"></span>
+      <div class="seg" id="seg"></div>
+    </div>
+    <div id="banner"></div>
+    <div class="grid" id="grid"></div>
+    <div class="more-row" id="moreRow"></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Built with the free <a href="https://www.themealdb.com/api.php" target="_blank" rel="noopener">TheMealDB</a> public API — no API key needed.
+    Recipe data &amp; photos © TheMealDB. Open the page in any modern browser; it runs 100% client-side.
+  </div>
+</footer>
+
+<!-- modal -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-label="Recipe details">
+  <div class="modal" id="modal"></div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   PantryBI
+   Consumes the free TheMealDB REST API (no key required):
+     • filter.php?i=<ingredient>  → meals that contain an ingredient
+     • lookup.php?i=<id>          → full recipe detail
+     • random.php                 → one random recipe
+   All data is filtered & scored client-side.
+   ===================================================================== */
+
+const API = 'https://www.themealdb.com/api/json/v1/1';
+const CACHE = new Map();                      // in-session cache: path -> json
+
+/* ---------- data: curated PantryBI (names are exact MealDB ingredient names) ---------- */
+
+const GROUPS = [
+  { key:'meat',    label:'Meat & Poultry',       emoji:'🍗' },
+  { key:'seafood', label:'Seafood',              emoji:'🐟' },
+  { key:'dairy',   label:'Eggs & Dairy',         emoji:'🥚' },
+  { key:'produce', label:'Fruit & Vegetables',   emoji:'🥦' },
+  { key:'grains',  label:'Grains, Pasta & Bread',emoji:'🍚' },
+  { key:'pantry',  label:'Beans, Nuts & Canned', emoji:'🫘' },
+  { key:'cond',    label:'Condiments & Oils',    emoji:'🧂' },
+  { key:'spices',  label:'Spices & Herbs',       emoji:'🌿' },
+  { key:'baking',  label:'Baking & Sweet',       emoji:'🍫' },
+];
+
+const INGREDIENTS = [
+  // meat & poultry
+  {g:'meat', n:'Chicken Breasts', e:'🍗'}, {g:'meat', n:'Chicken Thighs', e:'🍗'},
+  {g:'meat', n:'Chicken Wings', e:'🍗'},   {g:'meat', n:'Minced Beef', e:'🥩'},
+  {g:'meat', n:'Beef', e:'🥩'},            {g:'meat', n:'Pork Chops', e:'🍖'},
+  {g:'meat', n:'Pork', e:'🥩'},            {g:'meat', n:'Bacon', e:'🥓'},
+  {g:'meat', n:'Sausages', e:'🌭'},        {g:'meat', n:'Ham', e:'🍖'},
+  {g:'meat', n:'Lamb', e:'🍖'},            {g:'meat', n:'Turkey', e:'🦃'},
+  {g:'meat', n:'Duck', e:'🦆'},            {g:'meat', n:'Tofu', e:'🌱'},
+  // seafood
+  {g:'seafood', n:'Salmon', e:'🐟'},       {g:'seafood', n:'Tuna', e:'🐟'},
+  {g:'seafood', n:'Cod', e:'🐟'},          {g:'seafood', n:'Prawns', e:'🍤'},
+  {g:'seafood', n:'Mussels', e:'🦪'},
+  // eggs & dairy
+  {g:'dairy', n:'Eggs', e:'🥚'},           {g:'dairy', n:'Milk', e:'🥛'},
+  {g:'dairy', n:'Butter', e:'🧈'},         {g:'dairy', n:'Cheddar Cheese', e:'🧀'},
+  {g:'dairy', n:'Mozzarella', e:'🧀'},     {g:'dairy', n:'Parmesan', e:'🧀'},
+  {g:'dairy', n:'Feta', e:'🧀'},           {g:'dairy', n:'Cream Cheese', e:'🧀'},
+  {g:'dairy', n:'Sour Cream', e:'🥛'},     {g:'dairy', n:'Cream', e:'🥛'},
+  {g:'dairy', n:'Greek Yogurt', e:'🥛'},   {g:'dairy', n:'Yogurt', e:'🥛'},
+  // fruit & veg
+  {g:'produce', n:'Onions', e:'🧅'},       {g:'produce', n:'Garlic', e:'🧄'},
+  {g:'produce', n:'Tomatoes', e:'🍅'},     {g:'produce', n:'Cherry Tomatoes', e:'🍅'},
+  {g:'produce', n:'Potatoes', e:'🥔'},     {g:'produce', n:'Sweet Potatoes', e:'🍠'},
+  {g:'produce', n:'Carrots', e:'🥕'},      {g:'produce', n:'Celery', e:'🥬'},
+  {g:'produce', n:'Red Pepper', e:'🫑'},   {g:'produce', n:'Green Pepper', e:'🫑'},
+  {g:'produce', n:'Yellow Pepper', e:'🫑'},{g:'produce', n:'Mushrooms', e:'🍄'},
+  {g:'produce', n:'Spinach', e:'🥬'},      {g:'produce', n:'Broccoli', e:'🥦'},
+  {g:'produce', n:'Courgettes', e:'🥒'},   {g:'produce', n:'Aubergine', e:'🍆'},
+  {g:'produce', n:'Sweetcorn', e:'🌽'},    {g:'produce', n:'Peas', e:'🫛'},
+  {g:'produce', n:'Green Beans', e:'🌱'},  {g:'produce', n:'Cabbage', e:'🥬'},
+  {g:'produce', n:'Lettuce', e:'🥬'},      {g:'produce', n:'Cucumber', e:'🥒'},
+  {g:'produce', n:'Avocado', e:'🥑'},      {g:'produce', n:'Lemons', e:'🍋'},
+  {g:'produce', n:'Lime', e:'🍋'},         {g:'produce', n:'Red Chilli', e:'🌶️'},
+  {g:'produce', n:'Ginger', e:'🫚'},       {g:'produce', n:'Leek', e:'🥬'},
+  {g:'produce', n:'Asparagus', e:'🌿'},    {g:'produce', n:'Spring Onions', e:'🧅'},
+  {g:'produce', n:'Butternut Squash', e:'🎃'},
+  {g:'produce', n:'Apples', e:'🍎'},       {g:'produce', n:'Banana', e:'🍌'},
+  {g:'produce', n:'Orange', e:'🍊'},       {g:'produce', n:'Strawberries', e:'🍓'},
+  {g:'produce', n:'Blueberries', e:'🫐'},  {g:'produce', n:'Raspberries', e:'🍓'},
+  {g:'produce', n:'Pineapple Chunks', e:'🍍'}, {g:'produce', n:'Mango', e:'🥭'},
+  // grains, pasta & bread
+  {g:'grains', n:'Rice', e:'🍚'},          {g:'grains', n:'Basmati Rice', e:'🍚'},
+  {g:'grains', n:'Brown Rice', e:'🍚'},    {g:'grains', n:'Spaghetti', e:'🍝'},
+  {g:'grains', n:'Penne Pasta', e:'🍝'},   {g:'grains', n:'Macaroni', e:'🍝'},
+  {g:'grains', n:'Noodles', e:'🍜'},       {g:'grains', n:'Egg Noodles', e:'🍜'},
+  {g:'grains', n:'Couscous', e:'🥣'},      {g:'grains', n:'Quinoa', e:'🥣'},
+  {g:'grains', n:'Plain Flour', e:'🌾'},   {g:'grains', n:'Self-raising Flour', e:'🌾'},
+  {g:'grains', n:'Bread', e:'🍞'},         {g:'grains', n:'Tortillas', e:'🫓'},
+  {g:'grains', n:'Pita Bread', e:'🫓'},    {g:'grains', n:'Breadcrumbs', e:'🍞'},
+  {g:'grains', n:'Rolled Oats', e:'🥣'},
+  // beans, nuts & canned
+  {g:'pantry', n:'Chickpeas', e:'🫘'},     {g:'pantry', n:'Lentils', e:'🫘'},
+  {g:'pantry', n:'Kidney Beans', e:'🫘'},  {g:'pantry', n:'Black Beans', e:'🫘'},
+  {g:'pantry', n:'Cannellini Beans', e:'🫘'},{g:'pantry', n:'Butter Beans', e:'🫘'},
+  {g:'pantry', n:'Peanut Butter', e:'🥜'}, {g:'pantry', n:'Almonds', e:'🥜'},
+  {g:'pantry', n:'Walnuts', e:'🌰'},       {g:'pantry', n:'Pecan Nuts', e:'🌰'},
+  {g:'pantry', n:'Peanuts', e:'🥜'},       {g:'pantry', n:'Cashews', e:'🥜'},
+  {g:'pantry', n:'Raisins', e:'🍇'},       {g:'pantry', n:'Canned Tomatoes', e:'🥫'},
+  {g:'pantry', n:'Tomato Puree', e:'🥫'},  {g:'pantry', n:'Coconut Milk', e:'🥥'},
+  // condiments & oils
+  {g:'cond', n:'Olive Oil', e:'🫒'},       {g:'cond', n:'Vegetable Oil', e:'🫗'},
+  {g:'cond', n:'Sesame Seed Oil', e:'🫗'}, {g:'cond', n:'Soy Sauce', e:'🫙'},
+  {g:'cond', n:'Fish Sauce', e:'🫙'},      {g:'cond', n:'Oyster Sauce', e:'🫙'},
+  {g:'cond', n:'Worcestershire Sauce', e:'🫙'},
+  {g:'cond', n:'Red Wine Vinegar', e:'🍾'},{g:'cond', n:'White Wine Vinegar', e:'🍾'},
+  {g:'cond', n:'Balsamic Vinegar', e:'🍾'},{g:'cond', n:'White Vinegar', e:'🍾'},
+  {g:'cond', n:'Tomato Ketchup', e:'🍅'},  {g:'cond', n:'Mayonnaise', e:'🫙'},
+  {g:'cond', n:'Dijon Mustard', e:'🫙'},   {g:'cond', n:'Wholegrain Mustard', e:'🫙'},
+  {g:'cond', n:'Chicken Stock', e:'🍲'},   {g:'cond', n:'Beef Stock', e:'🍲'},
+  {g:'cond', n:'Vegetable Stock', e:'🍲'},
+  // spices & herbs
+  {g:'spices', n:'Salt', e:'🧂'},          {g:'spices', n:'Black Pepper', e:'🧂'},
+  {g:'spices', n:'Paprika', e:'🌶️'},      {g:'spices', n:'Smoked Paprika', e:'🌶️'},
+  {g:'spices', n:'Cumin', e:'🌿'},         {g:'spices', n:'Ground Coriander', e:'🌿'},
+  {g:'spices', n:'Turmeric', e:'🌿'},      {g:'spices', n:'Garam Masala', e:'🍛'},
+  {g:'spices', n:'Curry Powder', e:'🍛'},  {g:'spices', n:'Chilli Powder', e:'🌶️'},
+  {g:'spices', n:'Cayenne Pepper', e:'🌶️'},{g:'spices', n:'Oregano', e:'🌿'},
+  {g:'spices', n:'Basil', e:'🌿'},         {g:'spices', n:'Thyme', e:'🌿'},
+  {g:'spices', n:'Rosemary', e:'🌿'},      {g:'spices', n:'Cinnamon', e:'🌿'},
+  {g:'spices', n:'Nutmeg', e:'🌰'},        {g:'spices', n:'Bay Leaf', e:'🍃'},
+  {g:'spices', n:'Garlic Powder', e:'🧄'},
+  // baking & sweet
+  {g:'baking', n:'Sugar', e:'🍬'},         {g:'baking', n:'Brown Sugar', e:'🍬'},
+  {g:'baking', n:'Icing Sugar', e:'🍬'},   {g:'baking', n:'Caster Sugar', e:'🍬'},
+  {g:'baking', n:'Baking Powder', e:'🧁'}, {g:'baking', n:'Bicarbonate Of Soda', e:'🧁'},
+  {g:'baking', n:'Cocoa Powder', e:'🍫'},  {g:'baking', n:'Dark Chocolate', e:'🍫'},
+  {g:'baking', n:'Milk Chocolate', e:'🍫'},{g:'baking', n:'Chocolate Chips', e:'🍫'},
+  {g:'baking', n:'Vanilla Extract', e:'✨'},{g:'baking', n:'Honey', e:'🍯'},
+  {g:'baking', n:'Maple Syrup', e:'🥞'},
+];
+
+/* Synonyms: the MealDB database is inconsistent (some recipes say "Lemon",
+   others "Lemons"). Each chip can therefore query a few equivalent names
+   and union the results — more matches, same checkbox. */
+const ALIASES = {
+  'Chicken Breasts':    ['Chicken Breasts','Chicken Breast'],
+  'Lemons':             ['Lemons','Lemon'],
+  'Lime':               ['Lime','Unwaxed Lime'],
+  'Onions':             ['Onions','Onion','Chopped Onion'],
+  'Garlic':             ['Garlic','Garlic Clove'],
+  'Tomatoes':           ['Tomatoes','Tomato'],
+  'Red Chilli':         ['Red Chilli','Chilli'],
+  'Potatoes':           ['Potatoes'],
+  'Eggs':               ['Eggs','Egg'],
+  'Butter':             ['Butter','Salted Butter','Unsalted Butter'],
+  'Milk':               ['Milk','Whole Milk'],
+  'Cream':              ['Cream','Double Cream','Single Cream','Whipping Cream'],
+  'Cheddar Cheese':     ['Cheddar Cheese','Mature Cheddar'],
+  'Olive Oil':          ['Olive Oil','Extra Virgin Olive Oil'],
+  'Plain Flour':        ['Plain Flour','Flour','All purpose flour'],
+  'Bread':              ['Bread','White bread'],
+  'Sugar':              ['Sugar','Granulated Sugar'],
+  'Honey':              ['Honey','Clear Honey'],
+  'Chicken Stock':      ['Chicken Stock','Chicken Stock Cube'],
+  'Beef Stock':         ['Beef Stock','Hot Beef Stock','Beef Stock Cubes'],
+  'Vegetable Stock':    ['Vegetable Stock','Vegetable Stock Cube'],
+  'Bacon':              ['Bacon','Streaky Bacon'],
+};
+
+/* ---------- diet index ----------
+   Built from every meal's actual ingredient list (see build-diets.js —
+   regenerate with: node build-diets.js). v = vegetarian meal ids
+   (strict: no meat, fish, seafood or EGGS; dairy allowed),
+   g = vegan meal ids (g ⊆ v). The DB's own "Vegetarian" label is NOT
+   trusted — 33 meals labeled vegetarian actually contain chicken stock,
+   lard, bacon, pork or eggs, and were excluded by the ingredient scan. */
+const DIETS = {"v":["52771","52775","52784","52785","52788","52794","52797","52807","52811","52815","52816","52817","52829","52833","52835","52837","52841","52842","52849","52853","52862","52863","52864","52865","52866","52867","52868","52869","52870","52889","52891","52893","52908","52909","52910","52911","52914","52916","52919","52942","52957","52966","52973","52977","52978","53005","53012","53014","53025","53026","53027","53030","53033","53038","53047","53059","53064","53067","53074","53077","53082","53089","53091","53092","53093","53094","53107","53111","53113","53114","53115","53117","53118","53121","53137","53139","53150","53153","53158","53163","53169","53170","53172","53173","53187","53210","53216","53221","53224","53226","53236","53240","53246","53250","53254","53255","53256","53259","53267","53269","53272","53273","53274","53275","53278","53279","53282","53283","53284","53288","53297","53305","53307","53308","53309","53325","53338","53340","53342","53344","53346","53347","53351","53352","53353","53355","53356","53357","53360","53363","53364","53369","53371","53378","53387","53391","53392","53393","53397","53398","53399","53401","53403","53405","53406","53408","53413","53417","53422","53424","53425","53426","53429","53430","53431","53433","53436","53439","53441","53450","53452","53454","53456","53458","53471","53472","53473","53474","53475","53479","53486","53490","53491","53492","53500","53506","53508","53513","53515","53516","53522","53524","53527","53536","53538","53541","53548","53551","53556","53558","53563","53564","53567","53569","53571","53573","53576","53579"],"g":["52771","52775","52784","52794","52807","52815","52816","52863","52864","52866","52867","52868","52869","52889","52908","52914","52942","52973","52977","53012","53025","53026","53027","53033","53047","53074","53089","53091","53092","53093","53114","53115","53139","53150","53158","53169","53172","53173","53210","53226","53236","53240","53246","53250","53254","53272","53278","53282","53283","53284","53288","53307","53325","53344","53351","53352","53353","53357","53360","53369","53371","53378","53391","53392","53397","53401","53403","53405","53406","53417","53422","53424","53425","53426","53429","53433","53439","53441","53450","53452","53456","53472","53473","53474","53479","53486","53492","53500","53506","53508","53527","53536","53538","53541","53558","53563","53564","53571","53573","53576"]};
+const DIET_VEG = new Set(DIETS.v);
+const DIET_VEGAN = new Set(DIETS.g);
+/* diet tag per curated ingredient:
+   0 = plant-based (OK for both diets)
+   1 = dairy/honey (blocks Vegan only — vegetarians eat dairy)
+   2 = meat/fish/seafood (blocks Vegetarian & Vegan)
+   3 = eggs (blocks Vegetarian & Vegan — strict no-egg vegetarian) */
+const ING_DIET = new Map(Object.entries({
+  'Chicken Breasts':2,'Chicken Thighs':2,'Chicken Wings':2,'Minced Beef':2,'Beef':2,
+  'Pork Chops':2,'Pork':2,'Bacon':2,'Sausages':2,'Ham':2,'Lamb':2,'Turkey':2,'Duck':2,
+  'Salmon':2,'Tuna':2,'Cod':2,'Prawns':2,'Mussels':2,
+  'Worcestershire Sauce':2,'Fish Sauce':2,'Oyster Sauce':2,'Chicken Stock':2,'Beef Stock':2,
+  'Eggs':3,'Mayonnaise':3,'Egg Noodles':3,
+  'Milk':1,'Butter':1,'Cheddar Cheese':1,'Mozzarella':1,'Parmesan':1,'Feta':1,
+  'Cream Cheese':1,'Sour Cream':1,'Cream':1,'Greek Yogurt':1,'Yogurt':1,'Honey':1,
+  'Milk Chocolate':1,'Chocolate Chips':1,
+}));
+function ingDiet(name){ return ING_DIET.get(name) || 0; }
+
+/* ---------- diet helpers ---------- */
+function dietOK(mealId){
+  if (dietMode === 'any') return true;
+  return dietMode === 'vegan' ? DIET_VEGAN.has(mealId) : DIET_VEG.has(mealId);
+}
+/* returns 'Vegan' | 'Vegetarian' | null for a meal */
+function dietLabel(meal){
+  if (DIET_VEGAN.has(meal.idMeal)) return 'Vegan';
+  if (DIET_VEG.has(meal.idMeal)) return 'Vegetarian';
+  return null;
+}
+function dietNoun(){
+  return dietMode === 'vegan' ? 'vegan' : dietMode === 'veg' ? 'vegetarian' : '';
+}
+/* how many selected ingredients can appear in the current diet */
+function compatibleCount(){
+  if (dietMode === 'any') return selected.size;
+  return [...selected].filter(n =>
+    dietMode === 'vegan' ? ingDiet(n) === 0 : (ingDiet(n) !== 2 && ingDiet(n) !== 3)).length;
+}
+/* selected ingredients that the current diet rules out */
+function incompatiblePicks(){
+  if (dietMode === 'any') return [];
+  return [...selected].filter(n =>
+    dietMode === 'vegan' ? ingDiet(n) !== 0 : (ingDiet(n) === 2 || ingDiet(n) === 3));
+}
+function chipCompatible(name){
+  return dietMode === 'any' ? true
+    : dietMode === 'vegan' ? ingDiet(name) === 0 : (ingDiet(name) !== 2 && ingDiet(name) !== 3);
+}
+/* why an ingredient is incompatible with the current diet (for tooltips) */
+function incompatReason(name){
+  const t = ingDiet(name);
+  if (dietMode === 'vegan') return 'is an animal product';
+  return t === 3 ? 'contains eggs' : 'is meat, fish or seafood';
+}
+
+/* ---------- tiny DOM helpers (escape-proof: textContent everywhere) ---------- */
+const $ = s => document.querySelector(s);
+
+function el(tag, cls, text){
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/* ---------- state ---------- */
+const selected = new Set();                 // canonical ingredient names
+let extras = [];                            // user-added ingredients not in curated list
+let fullList = null;                        // all 992 MealDB ingredient names (lazy)
+let dietMode = 'any';                       // 'any' | 'veg' | 'vegan'
+let state = { all:[], best:[], mode:'best', visible:0, surprise:false };
+
+const STORE_KEY = 'pantrybi-selected';
+
+/* ---------- API layer ----------
+   Transport fallback chain (each response is cached in-session):
+     1. direct call to TheMealDB
+     2. allorigins CORS proxy
+     3. codetabs CORS proxy
+   Proxies are used when the page's origin is blocked from direct calls
+   (file://, sandboxed/embedded previews, strict networks). If a proxy
+   is down we simply move to the next one. */
+const TRANSPORTS = [
+  { name: 'direct',     run: url => fetchWithTimeout(url, 10000) },
+  { name: 'allorigins', run: url => fetchWithTimeout('https://api.allorigins.win/raw?url=' + encodeURIComponent(url), 15000) },
+  { name: 'codetabs',   run: url => fetchWithTimeout('https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(url), 15000) },
+];
+let transportUsed = null;
+let proxyNotified = false;
+
+function fetchWithTimeout(url, ms){
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  return fetch(url, { mode: 'cors', signal: ctrl.signal }).finally(() => clearTimeout(timer));
+}
+
+async function getJSON(path){
+  if (CACHE.has(path)) return CACHE.get(path);
+  let lastErr = null;
+  for (const t of TRANSPORTS){
+    try {
+      const res = await t.run(API + '/' + path);
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      if (!data || typeof data !== 'object') throw new Error('Unparseable response body');
+      if (t.name !== 'direct' && !proxyNotified){
+        proxyNotified = true;
+        setTimeout(() => toast('Direct connection blocked — routing through a public proxy 🛰️'), 500);
+      }
+      CACHE.set(path, data);
+      return data;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr;
+}
+
+/* fetch the complete ingredient list (for the custom-add autocomplete) */
+async function loadFullList(){
+  if (fullList) return fullList;
+  try {
+    const data = await getJSON('list.php?i=list');
+    fullList = (data.meals || []).map(m => m.strIngredient);
+  } catch (e) {
+    fullList = [];
+  }
+  return fullList;
+}
+
+/* ---------- selection UI ---------- */
+function emojiFor(name){
+  const hit = INGREDIENTS.find(i => i.n === name);
+  return hit ? hit.e : '🧺';
+}
+
+function renderGroups(filter = ''){
+  const q = filter.trim().toLowerCase();
+  const root = $('#groups');
+  root.innerHTML = '';
+  let visible = 0;
+  for (const grp of GROUPS){
+    const items = INGREDIENTS.filter(i => i.g === grp.key && (!q || i.n.toLowerCase().includes(q)));
+    if (!items.length) continue;
+    visible += items.length;
+    const section = el('section', 'group');
+    const h = el('h3', null, grp.emoji + '  ' + grp.label);
+    section.appendChild(h);
+    const chips = el('div', 'chips');
+    for (const item of items){
+      const compat = chipCompatible(item.n);
+      const label = el('label', 'chip' + (selected.has(item.n) ? ' checked' : '') + (compat ? '' : ' dim'));
+      if (!compat){
+        label.title = item.n + ' ' + incompatReason(item.n) + ' — it can\u2019t be part of a ' + dietNoun() + ' recipe';
+      }
+      const cb = el('input');
+      cb.type = 'checkbox';
+      cb.checked = selected.has(item.n);
+      cb.addEventListener('change', () => toggle(item.n, cb.checked));
+      label.appendChild(cb);
+      label.appendChild(el('span', 'emo', item.e));
+      label.appendChild(el('span', null, item.n));
+      label.appendChild(el('span', 'tick', '✓'));
+      chips.appendChild(label);
+    }
+    section.appendChild(chips);
+    root.appendChild(section);
+  }
+  if (!visible){
+    root.appendChild(el('p', 'no-match', 'Nothing matches "' + filter + '" — try a shorter word, or add it in the box above.'));
+  }
+  $('#pantryCount').textContent = '· ' + INGREDIENTS.length + ' items on the shelf';
+}
+
+function toggle(name, on){
+  if (on) selected.add(name); else selected.delete(name);
+  persist(); renderGroups($('#search').value); renderSummary();
+}
+
+function addCustom(name){
+  if (selected.has(name)) return;
+  if (!extras.includes(name)) extras.push(name);
+  selected.add(name);
+  persist(); renderGroups($('#search').value); renderSummary();
+}
+
+function persist(){
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify([...selected]));
+    localStorage.setItem(STORE_KEY + '-extras', JSON.stringify(extras));
+  } catch (e) { /* private mode etc. — fine */ }
+}
+
+function restore(){
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    const x = JSON.parse(localStorage.getItem(STORE_KEY + '-extras') || '[]');
+    s.forEach(n => selected.add(n));
+    extras = x.filter(n => typeof n === 'string');
+    const dm = localStorage.getItem(STORE_KEY + '-diet');
+    if (dm === 'veg' || dm === 'vegan') dietMode = dm;
+  } catch (e) {}
+}
+
+function renderSummary(){
+  const sum = $('#summary');
+  if (!selected.size){ sum.classList.remove('show'); return; }
+  sum.classList.add('show');
+  $('#selCount').textContent = selected.size;
+  const box = $('#selChips');
+  box.innerHTML = '';
+  [...selected].sort().forEach(name => {
+    const compat = chipCompatible(name);
+    const chip = el('span', 'chip' + (compat ? '' : ' dim'));
+    chip.title = compat ? '' : (name + ' ' + incompatReason(name) + ' — not ' + dietNoun());
+    chip.appendChild(el('span', null, emojiFor(name) + ' ' + name));
+    const x = el('button');
+    x.textContent = '✕';
+    x.title = 'Remove ' + name;
+    x.addEventListener('click', () => { selected.delete(name); persist(); renderGroups($('#search').value); renderSummary(); });
+    chip.appendChild(x);
+    box.appendChild(chip);
+  });
+  /* diet hint */
+  const hint = $('#dietHint');
+  hint.innerHTML = '';
+  const bad = incompatiblePicks();
+  if (dietMode !== 'any' && bad.length){
+    hint.classList.add('show');
+    const msg = el('span', null, dietMode === 'vegan'
+      ? '🌱 Vegan mode: <b>' + bad.length + ' pick' + (bad.length > 1 ? 's are' : ' is') + ' an animal product</b> (' + bad.join(', ') + ') — they can\u2019t appear in vegan recipes.'
+      : '🥦 Vegetarian mode: <b>' + bad.length + ' pick' + (bad.length > 1 ? 's are' : ' is') + ' meat, fish, seafood or eggs</b> (' + bad.join(', ') + ') — they can\u2019t appear in vegetarian recipes.');
+    hint.appendChild(msg);
+    const rm = el('button', 'btn btn-ghost', 'Remove them');
+    rm.addEventListener('click', () => {
+      bad.forEach(n => selected.delete(n));
+      persist(); renderGroups($('#search').value); renderSummary();
+      if (!$('#results').classList.contains('hidden')){
+        if (state.surprise) surprise();
+        else renderResults();
+      }
+    });
+    hint.appendChild(rm);
+  } else {
+    hint.classList.remove('show');
+  }
+}
+
+/* ---------- custom ingredient autocomplete ---------- */
+let suggestShown = false;
+async function updateSuggest(){
+  const input = $('#addInput');
+  const box = $('#suggest');
+  const val = input.value.trim();
+  if (val.length < 2){ box.classList.add('hidden'); suggestShown = false; return; }
+  const list = await loadFullList();
+  const q = val.toLowerCase();
+  const exact = list.filter(n => n.toLowerCase() === q);
+  const starts = list.filter(n => n.toLowerCase().startsWith(q) && n.toLowerCase() !== q);
+  const contains = list.filter(n => n.toLowerCase().includes(q) && n.toLowerCase() !== q && !starts.includes(n));
+  const picks = [...exact, ...starts, ...contains].slice(0, 8);
+  box.innerHTML = '';
+  if (!picks.length){
+    box.appendChild(el('div', 'no', 'Not in the MealDB ingredient list 😕'));
+  } else {
+    picks.forEach(n => {
+      const b = el('button', null, n);
+      b.addEventListener('click', () => {
+        addCustom(n);
+        input.value = '';
+        box.classList.add('hidden');
+        suggestShown = false;
+        toast('Added ' + n + ' ✅');
+      });
+      box.appendChild(b);
+    });
+  }
+  box.classList.remove('hidden');
+  suggestShown = true;
+}
+
+/* ---------- toasts ---------- */
+function toast(msg, isErr){
+  const t = el('div', 'toast' + (isErr ? ' err' : ''), msg);
+  $('#toasts').appendChild(t);
+  setTimeout(() => t.remove(), 4200);
+}
+
+/* ---------- the search pipeline (filtering JSON arrays) ---------- */
+async function queryIngredient(canonical){
+  const names = ALIASES[canonical] || [canonical];
+  const parts = await Promise.all(
+    names.map(n => getJSON('filter.php?i=' + encodeURIComponent(n)).then(d => d.meals || []))
+  );
+  return parts.flat();
+}
+
+async function findRecipes(){
+  const sel = [...selected];
+  if (!sel.length){
+    toast('Pick at least one ingredient first 🙂');
+    $('#search').focus();
+    return;
+  }
+  showLoading();
+  try {
+    const perIng = await Promise.all(sel.map(queryIngredient));
+    /* union every meal, tallying how many selected ingredients each uses */
+    const byId = new Map();
+    sel.forEach((name, i) => {
+      perIng[i].forEach(meal => {
+        const id = meal.idMeal;
+        if (!byId.has(id)) byId.set(id, { meal, matched: new Set() });
+        byId.get(id).matched.add(name);
+      });
+    });
+    const all = [...byId.values()].filter(x => x.matched.size === sel.length);
+    const best = [...byId.values()]
+      .filter(x => x.matched.size < sel.length)
+      .sort((a, b) =>
+        b.matched.size - a.matched.size ||
+        a.meal.strMeal.localeCompare(b.meal.strMeal));
+    state.all = all; state.best = best; state.surprise = false;
+    state.mode = all.length ? 'all' : 'best';
+    state.visible = 0;
+    renderResults();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+function banner(kind, text){
+  const b = $('#banner');
+  b.innerHTML = '';
+  if (!text) return;
+  b.appendChild(el('div', 'banner' + (kind ? ' ' + kind : ''), text));
+}
+
+function showLoading(){
+  const res = $('#results');
+  res.classList.remove('hidden');
+  $('#findBtn').disabled = true;
+  $('#surpriseBtn').disabled = true;
+  $('#resultsTitle').textContent = '🍽️ Digging through the recipe database…';
+  $('#resultsSub').textContent = '';
+  $('#banner').innerHTML = '';
+  $('#seg').innerHTML = '';
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 8; i++) grid.appendChild(el('div', 'skel'));
+  $('#moreRow').innerHTML = '';
+  res.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function showError(err){
+  console.error(err);
+  $('#findBtn').disabled = false;
+  $('#surpriseBtn').disabled = false;
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  const s = el('div', 'state');
+  s.appendChild(el('div', 'big', '📡'));
+  s.appendChild(el('h3', null, 'Couldn\u2019t reach the recipe database'));
+  const why = el('p', null, (err && err.message ? 'Reason: ' + err.message : 'Check your internet connection and try again.'));
+  why.style.opacity = '.85';
+  s.appendChild(why);
+  const hint = el('p', null, 'If this page is inside an embedded preview, it may be sandboxed from the network — open index.html in a full browser tab (double-click the file, or serve the folder with a local web server).');
+  hint.style.fontSize = '13px';
+  hint.style.opacity = '.7';
+  s.appendChild(hint);
+  const row = el('div', 'btnrow');
+  const retry = el('button', 'btn btn-primary', '🔄 Try again');
+  retry.addEventListener('click', findRecipes);
+  row.appendChild(retry);
+  const diag = el('button', 'btn btn-ghost', '🔬 Run diagnostics');
+  diag.addEventListener('click', runDiagnostics);
+  row.appendChild(diag);
+  s.appendChild(row);
+  const box = el('pre', 'diag hidden');
+  box.id = 'diagBox';
+  s.appendChild(box);
+  grid.appendChild(s);
+  $('#resultsTitle').textContent = '🍽️ Recipes';
+  $('#resultsSub').textContent = '';
+  $('#seg').innerHTML = '';
+  $('#moreRow').innerHTML = '';
+  $('#banner').innerHTML = '';
+}
+
+/* probes each transport and reports exactly what is/ isn't reachable */
+async function runDiagnostics(){
+  const box = $('#diagBox');
+  box.classList.remove('hidden');
+  box.textContent = 'Probing connections…';
+  const probe = async (label, url) => {
+    try {
+      const r = await fetchWithTimeout(url, 12000);
+      return label + ': HTTP ' + r.status + (r.ok ? ' ✓ reachable' : ' ✗ error');
+    } catch (e) {
+      return label + ': ' + (e && e.name === 'AbortError' ? 'timed out ⏱' : (e.message || String(e)));
+    }
+  };
+  const lines = [
+    'Page: ' + location.href.slice(0, 90),
+    'Embedded preview/iframe: ' + (window.self !== window.top ? 'yes (may block network)' : 'no'),
+    'Transport used for last request: ' + (transportUsed || 'none yet'),
+    await probe('Direct call', API + '/filter.php?i=chicken'),
+    await probe('Proxy: allorigins', 'https://api.allorigins.win/raw?url=' + encodeURIComponent(API + '/filter.php?i=chicken')),
+    await probe('Proxy: codetabs', 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(API + '/filter.php?i=chicken')),
+  ];
+  box.textContent = lines.join('\n');
+}
+
+/* silent connectivity check on load — shows a gentle notice if unreachable */
+async function pingAPI(){
+  try {
+    await getJSON('list.php?i=list');
+  } catch (e) {
+    const n = $('#netNotice');
+    n.innerHTML = '';
+    n.appendChild(el('span', null, '📡 Can\u2019t reach TheMealDB from this page right now' + (window.self !== window.top ? ' — embedded previews often block network calls, so try opening index.html in a full browser tab.' : ' — check your connection and try again.')));
+    const close = el('button', 'btn-clear', 'Dismiss ✕');
+    close.addEventListener('click', () => n.classList.remove('show'));
+    n.appendChild(close);
+    n.classList.add('show');
+  }
+}
+
+/* ---------- results rendering ---------- */
+function renderResults(){
+  const res = $('#results');
+  res.classList.remove('hidden');
+  $('#findBtn').disabled = false;
+  $('#surpriseBtn').disabled = false;
+  const sel = selected.size;
+  const compat = compatibleCount();
+  const noun = dietNoun();
+  /* apply the diet filter (veg/vegan) on top of the search results */
+  const all = state.all.filter(x => dietOK(x.meal.idMeal));
+  const best = state.best.filter(x => dietOK(x.meal.idMeal));
+  const active = state.mode === 'all' ? all : best;
+  const total = active.length;
+
+  $('#resultsTitle').textContent = state.surprise ? '🎲 Surprise picks' : '🍽️ Recipes you can cook';
+  $('#resultsSub').textContent = state.surprise
+    ? 'Random picks from the whole database' + (dietMode !== 'any' ? ' · filtered: ' + (dietMode === 'vegan' ? 'Vegan 🌱' : 'Vegetarian 🥦') : '') + '.'
+    : (total + ' recipe' + (total === 1 ? '' : 's')
+        + (dietMode !== 'any' ? ' · ' + noun + ' only' : '')
+        + ' · sorted by how many of your ' + compat + ' diet-compatible ingredient' + (compat === 1 ? '' : 's') + ' they use');
+
+  /* segmented control: All / Best */
+  const seg = $('#seg');
+  seg.innerHTML = '';
+  if (!state.surprise){
+    const mk = (mode, label) => {
+      const b = el('button', mode === state.mode ? 'active' : '', label);
+      b.addEventListener('click', () => {
+        state.mode = mode;
+        state.visible = 0;
+        renderResults();
+      });
+      return b;
+    };
+    const allLabel = dietMode !== 'any'
+      ? 'Uses all ' + compat + ' ✓'
+      : 'Uses all ' + sel;
+    const bAll = mk('all', allLabel + ' <small>(' + all.length + ')</small>');
+    const bBest = mk('best', 'Best matches <small>(' + best.length + ')</small>');
+    bAll.innerHTML = allLabel + ' <small>(' + all.length + ')</small>';
+    bBest.innerHTML = 'Best matches <small>(' + best.length + ')</small>';
+    seg.appendChild(bAll); seg.appendChild(bBest);
+  }
+
+  if (state.mode === 'all' && !all.length && best.length){
+    banner('warn', 'No ' + (noun || '') + ' recipe uses all ' + compat + ' of your picks — showing the closest ' + (noun || '') + ' matches instead.');
+  } else if (state.mode === 'all' && all.length){
+    banner('', '🥳 ' + all.length + ' recipe' + (all.length > 1 ? 's' : '') + ' use every ' + (noun || '') + '-compatible ingredient you picked' + (best.length ? ' — scroll down for near-misses.' : '.'));
+  } else if (state.mode === 'best' && !all.length){
+    banner('warn', '😅 No ' + (noun || '') + ' recipe uses every single ingredient you picked — showing the closest matches instead.');
+  } else if (state.mode === 'best'){
+    banner('', 'These use some of your ingredients — check the modal to see what you\u2019d still need to swap in.');
+  } else if (state.surprise) {
+    banner('', 'Shake it again if these don\u2019t tickle your fancy 🎲');
+  }
+
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  if (!total){
+    banner('', '');
+    const s = el('div', 'state');
+    s.appendChild(el('div', 'big', dietMode === 'vegan' ? '🌱' : dietMode === 'veg' ? '🥦' : '🥘'));
+    s.appendChild(el('h3', null, dietMode !== 'any' ? 'No ' + noun + ' recipes found' : 'Nothing in the pot yet'));
+    const bad = incompatiblePicks();
+    if (dietMode !== 'any' && bad.length){
+      s.appendChild(el('p', null, bad.length + ' of your picks aren\u2019t ' + noun + ' (' + bad.map(n => n + ' — ' + incompatReason(n)).join('; ') + '), so no ' + noun + ' recipe can possibly match them. Remove those picks — or switch the diet filter off — and try again.'));
+    } else {
+      s.appendChild(el('p', null, 'No ' + (noun ? noun + ' ' : '') + 'recipes matched your PantryBI. Try picking fewer ingredients — or hit “Surprise me” and we\u2019ll just grab something delicious.'));
+    }
+    grid.appendChild(s);
+    $('#moreRow').innerHTML = '';
+    return;
+  }
+
+  const page = active.slice(0, state.visible + 24);
+  page.forEach(entry => grid.appendChild(renderCard(entry)));
+  state.visible += 24;
+  $('#moreRow').innerHTML = '';
+  if (active.length > state.visible){
+    const more = el('button', 'btn btn-ghost', 'Show more (' + (active.length - state.visible) + ' more)');
+    more.addEventListener('click', renderResults);
+    $('#moreRow').appendChild(more);
+  }
+  res.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+function renderCard(entry){
+  const m = entry.meal;
+  const card = el('article', 'card');
+
+  /* image */
+  const imgWrap = el('div', 'card-img');
+  if (m.strMealThumb){
+    const img = el('img');
+    img.src = m.strMealThumb + '/preview';   // smaller preview image
+    img.alt = m.strMeal;
+    img.loading = 'lazy';
+    imgWrap.appendChild(img);
+  } else {
+    imgWrap.appendChild(el('div', 'fallback', '🍽️'));
+  }
+  const badgeParts = [];
+  if (m.strArea) badgeParts.push('📍 ' + m.strArea);
+  const diet = dietLabel(m);
+  if (diet) badgeParts.push(diet === 'Vegan' ? '🌱 Vegan' : '🥦 Vegetarian');
+  if (badgeParts.length) imgWrap.appendChild(el('span', 'badge', badgeParts.join(' · ')));
+  if (!state.surprise && selected.size){
+    imgWrap.appendChild(el('span', 'score', entry.matched.size + '/' + (dietMode !== 'any' ? compatibleCount() : selected.size) + ' ingredients'));
+  } else if (state.surprise){
+    imgWrap.appendChild(el('span', 'score', '🎲'));
+  }
+  card.appendChild(imgWrap);
+
+  /* body */
+  const body = el('div', 'card-body');
+  body.appendChild(el('h3', null, m.strMeal));
+  if (!state.surprise && selected.size){
+    const denom = dietMode !== 'any' ? compatibleCount() : selected.size;
+    const pct = denom ? Math.round(entry.matched.size / denom * 100) : 0;
+    body.appendChild(el('div', 'match-line', 'Uses ' + entry.matched.size + ' of your ' + denom + (dietMode !== 'any' ? ' diet-compatible' : '') + ' ingredients'));
+    const prog = el('div', 'progress');
+    const bar = el('i');
+    bar.style.width = pct + '%';
+    prog.appendChild(bar);
+    body.appendChild(prog);
+    const chips = el('div', 'mchips');
+    [...entry.matched].sort().forEach(name => chips.appendChild(el('span', 'mchip', '✓ ' + name)));
+    body.appendChild(chips);
+  } else {
+    body.appendChild(el('div', 'match-line', 'Random pick — roll again if you like'));
+  }
+
+  const actions = el('div', 'card-actions');
+  const view = el('button', 'btn btn-primary', '👨‍🍳 View recipe');
+  view.addEventListener('click', () => openModal(m.idMeal));
+  actions.appendChild(view);
+  const ext = el('a', 'icon-btn', '↗');
+  ext.href = 'https://www.themealdb.com/meal/' + m.idMeal;
+  ext.target = '_blank';
+  ext.rel = 'noopener';
+  ext.title = 'Open on TheMealDB';
+  actions.appendChild(ext);
+  body.appendChild(actions);
+  card.appendChild(body);
+  return card;
+}
+
+/* ---------- surprise me ---------- */
+async function surprise(){
+  showLoading();
+  $('#resultsTitle').textContent = '🎲 Rolling the dice…';
+  try {
+    const rolls = dietMode === 'any' ? 3 : 12;
+    const results = await Promise.all(Array.from({ length: rolls }, () => getJSON('random.php')));
+    const seen = new Set();
+    const meals = [];
+    results.forEach(d => {
+      const m = d.meals && d.meals[0];
+      if (m && !seen.has(m.idMeal)){
+        seen.add(m.idMeal);
+        if (dietOK(m.idMeal)) meals.push(m);
+      }
+    });
+    let note = '';
+    if (dietMode !== 'any' && meals.length < 3){
+      note = meals.length
+        ? ('Found ' + meals.length + ' ' + dietNoun() + ' ' + (meals.length === 1 ? 'meal' : 'meals') + ' in 12 rolls.')
+        : ('Couldn\u2019t find a ' + dietNoun() + ' meal in 12 rolls 😕');
+    }
+    if (!meals.length){
+      results.forEach(d => {
+        const m = d.meals && d.meals[0];
+        if (meals.length < 3 && m && !seen.has(m.idMeal)){ seen.add(m.idMeal); meals.push(m); }
+      });
+      note = note + ' Showing random picks instead.';
+    }
+    state.all = []; state.best = []; state.surprise = true; state.visible = 0;
+    renderSurprise(meals.slice(0, 3), note);
+  } catch (err) {
+    showError(err);
+  }
+}
+
+function renderSurprise(meals, note){
+  const res = $('#results');
+  res.classList.remove('hidden');
+  $('#findBtn').disabled = false;
+  $('#surpriseBtn').disabled = false;
+  $('#resultsTitle').textContent = '🎲 Surprise picks';
+  $('#resultsSub').textContent = 'Three random recipes from the whole database'
+    + (dietMode !== 'any' ? ' · filtered: ' + (dietMode === 'vegan' ? 'Vegan 🌱' : 'Vegetarian 🥦') : '') + '.';
+  $('#seg').innerHTML = '';
+  banner('', note || 'Shake it again if these don\u2019t tickle your fancy 🎲');
+  const grid = $('#grid');
+  grid.innerHTML = '';
+  meals.forEach(m => grid.appendChild(renderCard({ meal:m, matched:new Set() })));
+  const moreRow = $('#moreRow');
+  moreRow.innerHTML = '';
+  const again = el('button', 'btn btn-ghost', '🎲 Roll again');
+  again.addEventListener('click', surprise);
+  moreRow.appendChild(again);
+  res.scrollIntoView({ behavior:'smooth', block:'start' });
+}
+
+/* ---------- recipe modal ---------- */
+async function openModal(id){
+  const overlay = $('#overlay');
+  const modal = $('#modal');
+  modal.innerHTML = '<div class="modal-loading">Loading recipe… 🍳</div>';
+  overlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+  try {
+    const data = await getJSON('lookup.php?i=' + id);
+    const m = data.meals && data.meals[0];
+    if (!m) throw new Error('empty lookup');
+    renderModal(m);
+  } catch (err) {
+    modal.innerHTML = '<div class="modal-loading">Couldn\u2019t load this recipe 😕<br><br><button class="btn btn-ghost" id="closeModalBtn">Close</button></div>';
+    $('#closeModalBtn').addEventListener('click', closeModal);
+    console.error(err);
+  }
+}
+
+function closeModal(){
+  $('#overlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+function renderModal(m){
+  const modal = $('#modal');
+  modal.innerHTML = '';
+
+  /* header image */
+  const imgWrap = el('div', 'modal-img');
+  if (m.strMealThumb){
+    const img = el('img');
+    img.src = m.strMealThumb;
+    img.alt = m.strMeal;
+    imgWrap.appendChild(img);
+  } else {
+    imgWrap.appendChild(el('div', 'fallback', '🍽️'));
+  }
+  const close = el('button', 'modal-close', '✕');
+  close.setAttribute('aria-label', 'Close');
+  close.addEventListener('click', closeModal);
+  imgWrap.appendChild(close);
+  modal.appendChild(imgWrap);
+
+  const body = el('div', 'modal-body');
+  body.appendChild(el('h2', null, m.strMeal));
+
+  const tags = el('div', 'tags');
+  const diet = dietLabel(m);
+  const tagList = [
+    diet ? (diet === 'Vegan' ? '🌱 Vegan' : '🥦 Vegetarian') : null,
+    m.strArea, m.strCategory,
+    ...(m.strTags ? m.strTags.split(',').map(t => t.trim()) : []),
+  ];
+  tagList.filter(Boolean).forEach(t => tags.appendChild(el('span', null, t)));
+  body.appendChild(tags);
+
+  /* have-set: what the user already owns (incl. synonyms) */
+  const have = new Set();
+  selected.forEach(n => (ALIASES[n] || [n]).forEach(a => have.add(a.toLowerCase())));
+
+  const grid = el('div', 'modal-grid');
+
+  /* ingredients */
+  const left = el('div');
+  left.appendChild(el('h4', null, '🧺 Ingredients'));
+  const list = el('ul', 'ing-list');
+  for (let i = 1; i <= 20; i++){
+    const name = m['strIngredient' + i];
+    if (!name) continue;
+    const measure = (m['strMeasure' + i] || '').trim();
+    const li = el('li', have.has(name.trim().toLowerCase()) ? 'have' : '');
+    li.appendChild(el('span', 'dot', have.has(name.trim().toLowerCase()) ? '✓' : ''));
+    li.appendChild(el('span', null, name.trim()));
+    if (measure) li.appendChild(el('span', 'qty', measure));
+    list.appendChild(li);
+  }
+  left.appendChild(list);
+  grid.appendChild(left);
+
+  /* instructions */
+  const right = el('div');
+  right.appendChild(el('h4', null, '👨‍🍳 Method'));
+  const steps = m.strInstructions.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  right.appendChild(el('p', null, steps.join('\n\n')));
+  grid.appendChild(right);
+  body.appendChild(grid);
+
+  /* actions */
+  const actions = el('div', 'modal-actions');
+  if (m.strSource){
+    const src = el('a', 'btn btn-ghost', '📄 Full recipe & source');
+    src.href = m.strSource; src.target = '_blank'; src.rel = 'noopener';
+    actions.appendChild(src);
+  }
+  if (m.strYoutube){
+    const yt = el('a', 'btn btn-ghost', '▶️ Watch on YouTube');
+    yt.href = m.strYoutube; yt.target = '_blank'; yt.rel = 'noopener';
+    actions.appendChild(yt);
+  }
+  const cook = el('button', 'btn btn-primary', '✅ Good to cook!');
+  cook.addEventListener('click', closeModal);
+  actions.appendChild(cook);
+  body.appendChild(actions);
+
+  modal.appendChild(body);
+}
+
+/* ---------- wire-up ---------- */
+function init(){
+  restore();
+
+  /* ingredient search filter */
+  $('#search').addEventListener('input', e => renderGroups(e.target.value));
+
+  /* custom ingredient box */
+  $('#addInput').addEventListener('input', updateSuggest);
+  $('#addInput').addEventListener('keydown', async e => {
+    if (e.key === 'Enter'){
+      e.preventDefault();
+      const val = $('#addInput').value.trim();
+      const list = await loadFullList();
+      const exact = list.find(n => n.toLowerCase() === val.toLowerCase());
+      if (exact){ addCustom(exact); $('#addInput').value = ''; $('#suggest').classList.add('hidden'); toast('Added ' + exact + ' ✅'); }
+      else if (val.length >= 2){
+        const fuzzy = list.filter(n => n.toLowerCase().includes(val.toLowerCase()));
+        toast(fuzzy.length ? 'Pick a suggestion below — “' + val + '” isn\u2019t an exact MealDB name' : '“' + val + '” isn\u2019t in the MealDB ingredient list', true);
+        if (fuzzy.length) updateSuggest();
+      }
+    }
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.addbox')) $('#suggest').classList.add('hidden');
+  });
+
+  /* diet toggle */
+  $('#dietSeg').addEventListener('click', e => {
+    const btn = e.target.closest('button[data-diet]');
+    if (!btn) return;
+    dietMode = btn.dataset.diet;
+    [...$('#dietSeg').children].forEach(b => b.classList.toggle('active', b === btn));
+    try { localStorage.setItem(STORE_KEY + '-diet', dietMode); } catch (e2) {}
+    renderGroups($('#search').value);
+    renderSummary();
+    if (!$('#results').classList.contains('hidden')){
+      if (state.surprise) surprise();           // re-roll with the new diet
+      else renderResults();
+    }
+    toast(dietMode === 'any' ? 'Showing all recipes 🍽️' : dietMode === 'veg' ? 'Vegetarian filter on 🥦' : 'Vegan filter on 🌱');
+  });
+
+  /* action buttons */
+  $('#findBtn').addEventListener('click', findRecipes);
+  $('#surpriseBtn').addEventListener('click', surprise);
+  $('#clearBtn').addEventListener('click', () => {
+    selected.clear();
+    persist(); renderGroups($('#search').value); renderSummary();
+    toast('Selection emptied 🧹');
+  });
+
+  /* modal chrome */
+  $('#overlay').addEventListener('click', e => { if (e.target === $('#overlay')) closeModal(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+  /* reflect the persisted diet mode on the toggle */
+  [...$('#dietSeg').children].forEach(b => b.classList.toggle('active', b.dataset.diet === dietMode));
+
+  renderGroups('');
+  renderSummary();
+  pingAPI();
+}
+init();
+</script>
+</body>
+</html>
